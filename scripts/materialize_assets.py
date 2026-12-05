@@ -29,7 +29,7 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG_DIR = os.path.join(ROOT, "app", "public", "img")
-MANIFEST = os.path.join(ROOT, "assets", "manifest.json")
+MANIFEST = os.path.join(ROOT, "assets", "manifest.parts.json")
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/124.0 Safari/537.36")
 MAXDIM = 680
@@ -71,6 +71,13 @@ def from_manifest():
 
     manifest = json.load(open(MANIFEST, encoding="utf-8"))
     items = manifest["files"]
+    if "parts" in manifest:
+        # the manifest is published in parts (see research/tools/
+        # split_assets_manifest.py), so it has to be reassembled first
+        items = []
+        for part in manifest["parts"]:
+            items.extend(json.load(open(os.path.join(os.path.dirname(MANIFEST), part),
+                                       encoding="utf-8")))
     os.makedirs(IMG_DIR, exist_ok=True)
     print("rebuilding %d diagrams from the upstream sources" % len(items))
 
