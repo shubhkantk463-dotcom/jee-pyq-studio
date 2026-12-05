@@ -70,6 +70,31 @@ python3 scripts/materialize_assets.py
 asset set is reproducible from source. The published site (see §6) carries the diagrams
 inline, so it needs no such step.
 
+### Regenerating the question bank
+
+The bank lives in `app/public/data` and `app/public/img` and is produced by the pipeline
+in `research/tools`:
+
+```bash
+cd research/tools
+python3 build_manifest.py       # paper catalogue (Main + Advanced + AIEEE)
+python3 scrape.py               # fetch every paper + every question  (resumable)
+python3 build_bank.py           # -> app/public/data/*.json + app/public/img/*
+python3 crosscheck.py           # verify answers against the official final keys
+python3 optimize_images.py      # -> WebP diagrams + rewritten references
+python3 fix_formulas.py         # -> LaTeX repair pass over the built bank
+python3 fix_remote_refs.py      # -> strip every remaining CDN image reference
+python3 verify_bank.py          # -> app/public/data/verification.json (self-audit)
+python3 shrink_for_deploy.py    # -> 680 px WebP diagrams (final size)
+python3 split_qindex.py         # -> question index as publishable parts
+python3 fetch_fonts.py          # -> self-hosted UI fonts (data URIs)
+```
+
+`optimize_images.py` must run **after** `build_bank.py`: it downsizes every diagram to
+≤1100 px, flattens it onto white, re-encodes it as WebP and rewrites every image
+reference in the generated JSON. It then re-reads the bank and fails loudly if any
+referenced image is missing.
+
 ---
 
 ## 3. Architecture
@@ -82,8 +107,8 @@ app/
     components/charts.tsx      dependency-free SVG charts
     components/QuestionAi.tsx  explain / doubt chat / report-wrong-answer
     pages/      Dashboard, TestSetup, ExamHall, Result, Progress, Coverage, Settings
-  public/data/  meta.json, qindex-*.json, papers/*.json, marking.json,
-                coverage.json, verification.json
+  public/data/  meta.json, qindex-*.parts.json + qindex-*.partN.json,
+                papers/*.json, marking.json, coverage.json, verification.json
   public/img/   every diagram (materialised, see above)
 research/
   tools/
@@ -103,6 +128,8 @@ research/
     fix_remote_refs.py removes every remaining CDN image reference
     verify_bank.py     bank self-audit (counts, gaps, images, formulas, duplicates)
     build_assets_manifest.py  upstream source manifest for every diagram
+    split_qindex.py   splits the question index into publishable parts
+    fetch_fonts.py    inlines the UI fonts into a stylesheet
     publish_site.py    wraps the diagrams into text SVG for publication
     inline_fonts.py    embeds the KaTeX web fonts into the stylesheet
     katex_check.mjs    KaTeX validation harness
